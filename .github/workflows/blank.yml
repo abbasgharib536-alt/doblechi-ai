@@ -3,8 +3,11 @@ name: Build Doblechi AI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -20,16 +23,28 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
       - name: Extract Android project
         run: |
           unzip -q DoblechiAI_Android_Starter.zip -d android-src
 
       - name: Build APK
         run: |
-          GRADLE_DIR=$(dirname "$(find android-src -name gradlew -type f -print -quit)")
-          chmod +x "$GRADLE_DIR/gradlew"
-          cd "$GRADLE_DIR"
-          ./gradlew assembleDebug
+          SETTINGS_FILE=$(find android-src -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "Android project settings file not found"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          cd "$PROJECT_DIR"
+
+          gradle --no-daemon assembleDebug
 
       - name: Save APK
         uses: actions/upload-artifact@v4
@@ -37,4 +52,3 @@ jobs:
           name: Doblechi-AI-APK
           path: android-src/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          
